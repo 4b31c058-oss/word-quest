@@ -167,6 +167,14 @@ form{display:flex;gap:8px}
 .sk.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 16px #d8ab4e55;color:#ffd86a}
 #pst{white-space:pre-line;color:var(--ink)!important;font-size:17px;min-height:1.4em}
 #pst:first-line{font-weight:900}
+
+/* 音樂、音效開關 */
+.snd{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:10px;display:flex;flex-direction:column;gap:8px;z-index:5}
+#hud:not(.hide)~.snd{top:calc(env(safe-area-inset-top) + 84px)}
+.snd button{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--gold2);background:radial-gradient(#3a2e22,#140e08);color:var(--gold);display:grid;place-items:center;box-shadow:0 3px 8px #000a;padding:0}
+.snd svg{width:22px;height:22px}
+.snd button.off{color:#6e6250;border-color:#3e3220}
+.snd button.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:3px;background:var(--blood);transform:rotate(-45deg);border-radius:2px;box-shadow:0 0 0 1px #000}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -253,6 +261,10 @@ form{display:flex;gap:8px}
   </div></section>
 
   <section id="dlg" class="hide"><div class="dbox fr"><div class="dname" id="dn"></div><div class="dtext" id="dt"></div><div class="dbtns" id="db"></div></div></section>
+  <div class="snd">
+    <button type="button" id="mBtn" aria-pressed="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h7V3z"/></svg></button>
+    <button type="button" id="sBtn" aria-pressed="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+  </div>
 </div>
 <div id="load"><div><h1>單字怪人闖關</h1><div class="lbar"><i></i></div><p id="lmsg">正在召喚 3D 世界……</p></div></div>
 <script>setTimeout(()=>{const m=document.getElementById('lmsg');if(m&&document.getElementById('load'))m.textContent='載入比較久……如果一直停在這裡，請重新整理或換個網路。'},15000)</script>
