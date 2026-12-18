@@ -125,7 +125,7 @@ function drawItems(){$('slots').innerHTML=ITEMS.map((t,k)=>`<button class="it ${
 function pop(text,color,at='boss',dy=0,zh=false){const p=at==='boss'?S3.bossScreen():S3.playerScreen();const e=document.createElement('div');e.className='pop'+(zh?' zh':'');e.textContent=text;e.style.color=color;e.style.left=Math.min(innerWidth-60,Math.max(60,p.x+(Math.random()*60-30)))+'px';e.style.top=Math.max(80,p.y+dy)+'px';$('pops').appendChild(e);setTimeout(()=>e.remove(),1100)}
 let bt=null;function banner(t){$('banner').textContent=t;$('banner').classList.add('on');clearTimeout(bt);bt=setTimeout(()=>$('banner').classList.remove('on'),1700)}
 
-const pick=tier=>{const pool=BANK[tier].filter(w=>!B.used.has(w.en));const w=rnd(pool.length?pool:BANK[tier]);B.used.add(w.en);return w};
+const pick=(tier,max=99)=>{const all=BANK[tier].filter(w=>w.en.length<=max);const pool=all.filter(w=>!B.used.has(w.en));const w=rnd(pool.length?pool:all);B.used.add(w.en);return w};
 const scramble=w=>{let s;do{s=shuffle([...w]).join('')}while(s===w&&w.length>2);return s.toUpperCase()};
 
 function nextQ(){
@@ -143,18 +143,18 @@ function nextQ(){
   if(s.id==='printer'){
     if(B.phase===1){q.print=true;q.tag='列印中……';if(B.n%3===0){q.tag='人質突襲！時間較短';q.cls='warn';time-=3;q.penalty+=6;q.hostage=true}}
     else{if(B.duo[B.target].hp<=0)B.target=1-B.target;W.target(B.target);const enr=B.duo[1-B.target].hp<=0;
-      if(B.target===1){q.kind='scramble';q.tag='口罩女：重組字母'}else q.tag='面具男：中翻英';
+      if(B.target===1){q.kind='scramble';q.tag='口罩女：重組字母（可點字母）'}else q.tag='面具男：中翻英';
       if(enr){time-=2;q.tag+='（暴怒）';q.cls='warn';q.penalty+=4}}
   }
   if(s.id==='fish'){time=Math.max(5,s.time-Math.round((1-B.bhp/B.bmax)*4));q.tag='生魚片來了！快吃（輸入英文）';q.penalty=8;if(B.n%5===0){q.wasabi=true;q.mult=2;q.tag='芥末盤！長字，傷害 x2';q.cls='gold'}W.serve(!!q.wasabi)}
   if(s.id==='santa'){q.kind=B.n%2?'en2zh':'zh2en';q.tag=q.kind==='en2zh'?'英翻中：輸入中文':'中翻英：輸入英文'}
-  let w=pick(tier);
+  let w=pick(tier,q.kind==='scramble'?6:99);
   if(q.wasabi){const long=BANK[3].filter(x=>x.en.length>=6&&!B.used.has(x.en));if(long.length){w=rnd(long);B.used.add(w.en)}}
   q.w=w;
-  q.time=q.trap?5000:(time+(q.kind==='en2zh'?2:w.en.length*.45))*1000;q.left=q.time;
+  q.time=q.trap?5000:(time+(q.kind==='en2zh'?2:q.kind==='scramble'?4+w.en.length*.8:w.en.length*.45))*1000;q.left=q.time;
   if(q.kind==='en2zh'){const others=shuffle(BANK.flat().filter(x=>x.en!==w.en&&!x.zh.some(z=>w.zh.includes(z)))).slice(0,3).map(x=>x.zh[0]);q.choices=shuffle([w.zh[0],...others])}
   B.q=q;B.busy=false;
-  renderQ();$('ans').value='';$('ans').placeholder=q.kind==='en2zh'?'輸入中文意思':'輸入英文咒文';
+  $('ans').value='';renderQ();hud();$('ans').placeholder=q.kind==='en2zh'?'輸入中文意思':'輸入英文咒文';
   if(!matchMedia('(pointer:coarse)').matches||document.activeElement===$('ans'))$('ans').focus();
   if(q.print)S3.W.print(w.en,0);
   requestAnimationFrame(measure);
@@ -168,10 +168,11 @@ function renderQ(){
   $('qn').textContent=B.practice?'練習中・不會扣血':`第 ${B.n} 題`;
   const qq=$('q');
   if(q.kind==='en2zh'){qq.className='q en';qq.textContent=w.en}
-  else if(q.kind==='scramble'){qq.className='q en';qq.textContent=q.scr||(q.scr=scramble(w.en))}
+  else if(q.kind==='scramble'){q.scr=q.scr||scramble(w.en);qq.className='q en';qq.innerHTML=`${esc(q.scr.split('').join(' '))}<small>提示：${esc(w.zh.join('、'))}</small>`}
   else{qq.className='q';qq.textContent=w.zh.join('、')}
-  $('ch').classList.toggle('on',!!q.choices);
-  $('ch').innerHTML=q.choices?q.choices.map(c=>`<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join(''):'';
+  const tiles=q.kind==='scramble';
+  $('ch').classList.toggle('on',!!q.choices||tiles);$('ch').classList.toggle('tiles',tiles);
+  $('ch').innerHTML=tiles?[...q.scr].map((c,i)=>`<button type="button" data-l="${esc(c.toLowerCase())}" data-i="${i}">${esc(c)}</button>`).join('')+'<button type="button" data-del="1" aria-label="刪除一個字母">⌫</button>':q.choices?q.choices.map(c=>`<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join(''):'';
   drawHint();
 }
 function drawHint(){
@@ -179,7 +180,7 @@ function drawHint(){
   if(q.kind==='en2zh'){$('hint').innerHTML=q.lens?`首字：${esc(w.zh[0][0])}`:'';return}
   const typed=$('ans').value.trim().toLowerCase(),en=w.en;
   const shown=q.print?Math.floor(en.length*(1-q.left/q.time)*1.25)+1:0;
-  $('hint').innerHTML=[...en].map((c,i)=>{const t=typed[i];if(t!==undefined)return `<span class="${t===c?'g':'r'}">${esc(t)}</span>`;const rev=(q.lens&&i%2===0)||(q.print&&i<shown)||(i===0&&B.s.tier===0);return rev?esc(c):'_'}).join('');
+  $('hint').innerHTML=[...en].map((c,i)=>{const t=typed[i];if(t!==undefined)return `<span class="${t===c?'g':'r'}">${esc(t)}</span>`;const rev=(q.lens&&i%2===0)||(q.print&&i<shown)||(i===0&&(B.s.tier===0||q.kind==='scramble'));return rev?esc(c):'_'}).join('');
 }
 function startTimer(){
   clearInterval(timer);let last=performance.now();
@@ -198,8 +199,11 @@ function isRight(q,a){
   return a.trim().toLowerCase()===q.w.en.toLowerCase();
 }
 $('form').onsubmit=e=>{e.preventDefault();submit($('ans').value,false)};
-$('ans').addEventListener('input',()=>B?.q&&drawHint());
-$('ch').onclick=e=>{const b=e.target.closest('button');if(b)submit(b.dataset.c,true)};
+$('ans').addEventListener('input',()=>{if(B?.q){drawHint();syncTiles()}});
+function syncTiles(){if(B?.q?.kind!=='scramble')return;const left=[...$('ans').value.trim().toLowerCase()];$('ch').querySelectorAll('[data-l]').forEach(b=>{const k=left.indexOf(b.dataset.l);b.disabled=k>=0;if(k>=0)left.splice(k,1)})}
+$('ch').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||!B?.q||B.busy)return;const a=$('ans');
+  if(b.dataset.del){a.value=a.value.slice(0,-1)}else if(b.dataset.l){a.value+=b.dataset.l}else return submit(b.dataset.c,true);
+  drawHint();syncTiles();if(b.dataset.l&&a.value.length>=B.q.w.en.length)submit(a.value,false)};
 $('ans').addEventListener('keydown',e=>{if(e.isComposing||!B||B.over)return;const k='123456'.indexOf(e.key);if(k>=0){e.preventDefault();useItem(ITEMS[k].id)}});
 
 async function submit(a,choice){
@@ -287,7 +291,7 @@ async function twist(){
   await say('那台機器是被我們用鎖鏈「牽著走」的。真正下命令的，一直都是我們。現在輪到你了！','口罩女');
   B.phase=2;B.duo=[{name:'面具男',hp:60,max:60},{name:'口罩女',hp:60,max:60}];B.target=0;S3.W.target(0);
   B.hp=Math.min(B.max,B.hp+20);S3.heal();pop('+20','#4fe39a','player');hud();
-  await say('第二階段：面具男出中翻英，口罩女出亂序字母要你重組。兩人輪流上陣，打倒一人後另一人會暴怒。','提示');
+  await say('第二階段：面具男出中翻英，口罩女出亂序字母要你重組（會給中文提示和第一個字母，也可以直接點字母）。兩人輪流上陣，打倒一人後另一人會暴怒。','提示');
   nextQ();
 }
 
