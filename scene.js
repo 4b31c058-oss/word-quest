@@ -427,17 +427,24 @@ function stSanta(){
   const arms=[-1,1].map(s=>{const sh=grp(torso,[s*.65,1.05,0]);mk(G.cap(.17,.55),red,sh,[0,-.38,0]);const el=grp(sh,[0,-.8,0]);mk(G.cap(.15,.5),red,el,[0,-.32,0]);mk(G.tor(.16,.06,6,16),fur,el,[0,-.62,0],[PI/2,0,0]);mk(G.sph(.12),M(0x1a1410,.6),el,[0,-.72,0]);return{sh,el}});
   arms.forEach((a,i)=>{a.sh.rotation.set(-.9,0,(i?-1:1)*-.35);a.el.rotation.set(-.9,0,(i?-1:1)*-.3)});
   const stack=grp(torso,[0,.6,.95]);const gifts=[];for(let i=0;i<12;i++){const s=rand(.24,.32);const gb=mk(G.box(s,s*.8,s),M(gm[i%5],.5,.1,{map:tex('ribbon')}),stack,[((i%3)-1)*.3+rand(-.03,.03),Math.floor(i/3)*.26-.2,rand(-.05,.05)],[0,rand(-.3,.3),rand(-.1,.1)]);gifts.push(gb)}
-  b.scale.setScalar(1.3);let shown=12;
+  b.scale.setScalar(1.3);let shown=12,phase=1;
+  const reye=[-1,1].map(x=>{const e=mk(G.sph(.045),glow(0xff2020,6),head,[x*.1,.06,.3]);e.visible=false;return e});const rl=new THREE.PointLight(0xff2020,0,6);rl.position.set(0,2.5,1);b.add(rl);
+  function rage(){return new Promise(res=>{phase=2;gifts.forEach(g=>g.visible=true);shown=12;reye.forEach(e=>e.visible=true);
+    let i=0;const next=()=>{if(i>=gifts.length){lift();return}const gb=gifts[i++];const from=gb.getWorldPosition(V()),to=can.getWorldPosition(V()).add(V(0,.9,0));gb.visible=false;const fly2=mk(gb.geometry,gb.material,root,from.toArray());const mid=from.clone().lerp(to,.5);mid.y+=1.4;
+      tween(.28,k=>{fly2.position.set(0,0,0).addScaledVector(from,(1-k)**2).addScaledVector(mid,2*k*(1-k)).addScaledVector(to,k*k);fly2.rotation.x+=.3},()=>{root.remove(fly2);SP.burst(to,12,[0xffd030,0xffffff],2,.5,2)});setTimeout(next,110)};
+    const lift=()=>{const p0=can.position.clone(),r0=can.rotation.x;tween(.9,k=>{const e=ease(k);can.position.set(0,p0.y+(2.6-p0.y)*e,p0.z+(.25-p0.z)*e);can.rotation.x=r0+(PI*.92-r0)*e;arms.forEach(a=>{a.sh.rotation.x=-.9-e*2.1;a.el.rotation.x=-.9+e*.7});rl.intensity=e*25},()=>{shake=.6;res()})};
+    shake=.4;next()})}
   return{
     boss:b,cam:V(.5,2.8,8.2),look:V(0,2.3,0),heroAt:[-1.25,0,5.8],
-    aim:()=>stack.getWorldPosition(V()).add(V(0,.3,0)),hand:()=>can.getWorldPosition(V()),
+    aim:()=>phase===2?head.getWorldPosition(V()):stack.getWorldPosition(V()).add(V(0,.3,0)),hand:()=>can.getWorldPosition(V()),rage,
     update(dt,t){b.position.y=Math.sin(t*2)*.03;torso.rotation.z=Math.sin(t*1.1)*.06;head.rotation.y=Math.sin(t*.8)*.25+(Math.random()<.01?rand(-.3,.3):0);pom.position.y=.55+Math.sin(t*3)*.03;
       const a=snow.geometry.attributes.position;for(let i=0;i<SN;i++){let y=a.getY(i)-dt*rand(.6,1.2);if(y<0)y=14;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(t+i)*.004)}a.needsUpdate=true;
       bulbs.forEach((x,i)=>x.visible=Math.sin(t*3+i)>-.6);neon.material.opacity=Math.random()<.02?.3:1;nl.intensity=neon.material.opacity*25;
       if(Math.random()<.15)SP.emit(head.getWorldPosition(tmp).add(V(0,-.2,.4)),V(rand(-.1,.1),.3,.4),new THREE.Color(0x667080),1.2,-.1);
     },
     setGifts(n){n=Math.max(0,Math.min(12,n));while(shown>n){const gb=gifts[--shown];const p=gb.getWorldPosition(V());gb.visible=false;BIG.burst(p,70,[0xff3030,0x30ff60,0xffd030,0x3080ff,0xffffff],6,1.2,5,2);const fl=new THREE.PointLight(0xffc060,60,8);fl.position.copy(p);root.add(fl);tween(.4,k=>fl.intensity=60*(1-k),()=>root.remove(fl))}while(shown<n)gifts[shown++].visible=true},
-    attack(){return new Promise(res=>{const s=arms[1].sh;tween(.25,k=>s.rotation.x=-.9-k*1.6,()=>{const from=can.getWorldPosition(V()).add(V(0,1,0));const gb=mk(G.box(.35,.3,.35),M(gm[Math.floor(Math.random()*5)],.5,.1,{map:tex('ribbon')}),root,from.toArray());const to=playerPos();const mid=from.clone().lerp(to,.5);mid.y+=2.5;
+    attack(){if(phase===2)return new Promise(res=>{const z0=b.position.z,cp=can.position.clone(),cr=can.rotation.x;tween(.3,k=>{b.position.z=z0+ease(k)*2.2;can.position.y=cp.y+ease(k)*.5},()=>tween(.16,k=>{can.position.set(0,cp.y+.5-k*1.6,cp.z+k*1.6);can.rotation.x=cr+k*.9;arms.forEach(a=>a.sh.rotation.x=-3+k*1.6)},()=>{const p=playerPos();BIG.burst(p,110,[0xb0b4b8,0xffd030,0xff3030,0xffffff],8,1.1,6,2);shake=1.1;res();tween(.55,k=>{b.position.z=z0+2.2*(1-k);can.position.set(0,cp.y-1.1+k*1.1,cp.z+1.6*(1-k));can.rotation.x=cr+.9*(1-k);arms.forEach(a=>a.sh.rotation.x=-1.4-k*1.6)})}))});
+      return new Promise(res=>{const s=arms[1].sh;tween(.25,k=>s.rotation.x=-.9-k*1.6,()=>{const from=can.getWorldPosition(V()).add(V(0,1,0));const gb=mk(G.box(.35,.3,.35),M(gm[Math.floor(Math.random()*5)],.5,.1,{map:tex('ribbon')}),root,from.toArray());const to=playerPos();const mid=from.clone().lerp(to,.5);mid.y+=2.5;
       tween(.55,k=>{gb.position.set(0,0,0).addScaledVector(from,(1-k)**2).addScaledVector(mid,2*k*(1-k)).addScaledVector(to,k*k);gb.rotation.x+=.2;gb.rotation.y+=.15},()=>{root.remove(gb);BIG.burst(to,90,[0xff3030,0x30ff60,0xffd030,0xffffff],7,1.1,5,2);shake=.8;res()});tween(.4,k=>s.rotation.x=-2.5+k*1.6)})})}
   };
 }
@@ -450,7 +457,46 @@ function fly(from,to,col,dur,done,size=.16){const c=new THREE.Color([].concat(co
   tween(dur,k=>{orb.position.set(0,0,0).addScaledVector(from,(1-k)**2).addScaledVector(mid,2*k*(1-k)).addScaledVector(to,k*k);for(let j=0;j<4;j++)SP.emit(orb.position,V(rand(-.4,.4),rand(-.4,.4),rand(-.4,.4)),new THREE.Color(cols[j%cols.length]).multiplyScalar(2.5),.45)},()=>{root.remove(orb);BIG.burst(to,50,cols.concat(0xffffff),5,.8,3);done&&done()})}
 
 /* ---------- 對外 API ---------- */
-const BUILD={meteor:stMeteor,rider:stRider,printer:stPrinter,fish:stFish,santa:stSanta};
+/* ========== 最終關：橋下的乞丐 ========== */
+function stBeggar(){
+  scene.background=new THREE.Color(0x06070b);scene.fog=new THREE.FogExp2(0x0b0c12,.045);
+  root.add(new THREE.HemisphereLight(0x5a6480,0x14100c,.5));
+  const key=new THREE.SpotLight(0xffe0c0,160,24,.6,.6);key.position.set(1,6,6);key.target.position.set(0,1.5,0);root.add(key,key.target);
+  mk(new THREE.PlaneGeometry(60,60),M(0x6a6a66,.35,.2,{map:tex('concrete',[14,14])}),root,[0,0,-6],[-PI/2,0,0]);
+  const cm=M(0x8a8a84,.8,0,{map:tex('concrete',[2,6])});mk(G.box(40,1.4,9),cm,root,[0,7.2,-4]);[-7,7].forEach(x=>[-8,0].forEach(z=>mk(G.box(1.4,7,1.4),cm,root,[x,3.5,z])));
+  mk(new THREE.PlaneGeometry(60,12),new THREE.MeshBasicMaterial({map:ctex(512,128,(g,w,h)=>{g.fillStyle='#05060a';g.fillRect(0,0,w,h);for(let i=0;i<260;i++){g.fillStyle=['#ffd27a','#ff9a4a','#9ad0ff','#ffffff'][i%4];g.globalAlpha=Math.random()*.8+.2;const x=Math.random()*w,y=h*.45+Math.random()*h*.45;g.fillRect(x,y,rand(1,3),rand(1,3))}}),fog:false}),root,[0,3,-26]);
+  const barrel=grp(root,[2.6,0,-1.2]);mk(G.cyl(.45,.42,1.1,18),M(0x5a3a22,.6,.6,{map:tex('metal')}),barrel,[0,.55,0]);const fire=new THREE.PointLight(0xff7a2a,45,14);fire.position.set(0,1.6,0);barrel.add(fire);
+  const box=M(0x9a7a4a,.9,0,{map:tex('cloth',[1,1])});[[-3,-2],[-3.6,-1],[3.8,-3],[-2.4,-3.5]].forEach(([x,z])=>mk(G.box(rand(.6,1.1),rand(.4,.8),rand(.6,1)),box,root,[x,.3,z],[0,rand(0,3),0]));
+  mk(new THREE.PlaneGeometry(1.1,.7),new THREE.MeshStandardMaterial({map:textTex(['求救濟','HELP ME'],256,160,'900 52px "Noto Serif TC",serif','#2a1a0a','#c8a878'),roughness:.9}),root,[-1.6,.5,.6],[-.3,.5,0]);
+  const h=humanoid({skin:0xb08a70,clothMat:M(0xffffff,.95,0,{map:tex('cloth'),color:0x6a5236}),pants:0x3a3226,boots:0x2a2018,s:1.35});root.add(h.g);
+  h.torso.rotation.x=.25;h.neck.rotation.x=-.1;
+  mk(G.cyl(.38,.42,.9,16,true),M(0x5a4a30,.95,0,{side:THREE.DoubleSide,map:tex('cloth')}),h.hips,[0,-.25,0]);
+  mk(new THREE.SphereGeometry(.21,16,10,0,PI*2,0,PI/2),M(0x2a4a3a,.95),h.head,[0,.05,0]);
+  mk(G.cone(.17,.35,12),M(0x8a8a88,1),h.head,[0,-.22,.1],[PI-.2,0,0]);
+  const eyes=[-1,1].map(x=>{const e=mk(G.sph(.03),glow(0xff2020,6),h.head,[x*.07,.03,.19]);e.visible=false;return e});
+  h.arm[0].sh.rotation.set(-.9,0,.2);h.arm[0].el.rotation.x=-.6;h.arm[1].sh.rotation.set(-.7,0,-.2);h.arm[1].el.rotation.x=-.8;
+  const bowl=mk(G.cyl(.16,.1,.1,16,true),M(0xaaaaaa,.3,.9,{side:THREE.DoubleSide}),h.arm[0].hand,[0,-.04,.08]);
+  const wallet=grp(h.arm[1].hand,[0,-.05,.08]);mk(G.box(.2,.14,.02),M(0x4a2a1a,.6),wallet,[-.1,0,0],[0,.4,0]);mk(G.box(.2,.14,.02),M(0x4a2a1a,.6),wallet,[.1,0,0],[0,-.4,0]);
+  const party=grp(h.head,[0,.2,0]);party.visible=false;mk(G.cone(.14,.4,14),M(0xff3a8a,.5,0,{map:tex('ribbon')}),party,[0,.18,0]);mk(G.sph(.06),glow(0xffd030,2),party,[0,.4,0]);
+  let mood=0;
+  return{
+    boss:h.g,cam:V(.5,2.6,8.4),look:V(0,2,0),heroAt:[-1.3,0,5.8],
+    aim:()=>h.head.getWorldPosition(V()),hand:()=>bowl.getWorldPosition(V()),
+    update(dt,t){h.torso.rotation.z=Math.sin(t*1.3)*.05;h.neck.rotation.y=Math.sin(t*.7)*.3;h.g.position.y=mood===1?Math.abs(Math.sin(t*4))*.15:0;
+      fire.intensity=40+Math.sin(t*13)*8+Math.random()*6;
+      if(Math.random()<.8)SP.emit(barrel.position.clone().add(V(rand(-.3,.3),1.1,rand(-.3,.3))),V(rand(-.2,.2),rand(1,2.4),rand(-.2,.2)),new THREE.Color(0xff7a20).multiplyScalar(2.5),rand(.5,1.1),-.3);
+      if(Math.random()<.4)SP.emit(V(rand(-8,8),rand(4,6.4),rand(-8,4)),V(0,-6,0),new THREE.Color(0x334455),.8);
+      if(mood===1&&Math.random()<.25)BIG.emit(V(rand(-3,3),5,rand(-2,2)),V(rand(-.5,.5),-1.5,rand(-.5,.5)),new THREE.Color([0xff3a8a,0xffd030,0x3aff8a,0x3a8aff][Math.floor(Math.random()*4)]).multiplyScalar(2),3,.3);
+      if(mood===2&&Math.random()<.5)SP.emit(h.g.position.clone().add(V(rand(-.8,.8),rand(0,2.5),rand(-.5,.5))),V(0,rand(.5,1.2),0),new THREE.Color(0x6a2aff),1.2,-.2);
+    },
+    happy(){mood=1;party.visible=true;BIG.burst(h.head.getWorldPosition(V()),120,[0xff3a8a,0xffd030,0x3aff8a,0x3a8aff],6,1.6,3,3)},
+    angry(){mood=2;eyes.forEach(e=>e.visible=true);h.torso.rotation.x=.45;BIG.burst(h.head.getWorldPosition(V()),80,[0x6a2aff,0x200040],5,1.2,1,2);shake=.6},
+    coin(){const from=bowl.getWorldPosition(V()),to=playerPos();const c=mk(G.cyl(.09,.09,.02,16),M(0xffd030,.2,1,{emissive:0x664400}),root,from.toArray());const mid=from.clone().lerp(to,.5);mid.y+=1.6;tween(.6,k=>{c.position.set(0,0,0).addScaledVector(from,(1-k)**2).addScaledVector(mid,2*k*(1-k)).addScaledVector(to,k*k);c.rotation.x+=.4},()=>{root.remove(c);SP.burst(to,20,[0xffd030,0xffffff],2,.6,2)})},
+    attack(){return new Promise(res=>{const z0=h.g.position.z,s=h.arm[1].sh,d=mood===2?2.6:1.4;tween(.28,k=>{h.g.position.z=z0+ease(k)*d;s.rotation.x=-.7-ease(k)*2},()=>tween(.14,k=>s.rotation.x=-2.7+k*2.6,()=>{if(mood===1)BIG.burst(playerPos(),60,[0xffd030,0xff3a8a,0xffffff],4,.8,3,1);else BIG.burst(playerPos(),80,[0x6a2aff,0xff2020,0xffffff],6,1,5,1);shake=mood===2?1:.4;res();tween(.5,k=>{h.g.position.z=z0+d*(1-k);s.rotation.x=-.1-k*.6})}))})},
+  };
+}
+
+const BUILD={meteor:stMeteor,rider:stRider,printer:stPrinter,fish:stFish,santa:stSanta,beggar:stBeggar};
 export const S3={
   async init(canvas){
     R=new THREE.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance'});

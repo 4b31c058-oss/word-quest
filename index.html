@@ -137,6 +137,36 @@ form{display:flex;gap:8px}
 .dtext{margin:4px 0 12px;font-family:"Noto Serif TC",serif;font-weight:700;font-size:17px;line-height:1.6;white-space:pre-line;min-height:3.2em;color:var(--parch)}
 .dbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @media(max-height:560px){.orb{width:46px;height:46px}.it{max-width:44px}.q{font-size:22px}.bplate{padding:4px 10px 6px}}
+
+/* 新題型 */
+.scroll.noform form{display:none}
+.q.sm{font-family:"Noto Sans TC",system-ui,sans-serif;font-weight:700;font-size:clamp(17px,4.6vw,22px);line-height:1.35}
+.q u{text-decoration:none;border-bottom:3px solid #8a5e1a;display:inline-block;min-width:3em}
+.q small{display:block;font-family:"Noto Serif TC",serif;font-size:14px;letter-spacing:0;color:#6a4a20;margin-top:4px;font-weight:700}
+.ch.words{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.ch.words button{font:700 17px/1.1 "Noto Sans TC",system-ui,sans-serif;padding:6px 8px}
+.ch button:disabled{opacity:.35}
+.hint.wd{font:700 16px/1.4 "Noto Sans TC",system-ui,sans-serif;letter-spacing:.02em;word-spacing:.2em}
+.pop.long{white-space:normal;width:min(92vw,560px);text-align:center;font-size:18px;line-height:1.4;animation-duration:2.8s}
+/* 選單 */
+.info .who{margin:0 0 2px;color:var(--dim);font-size:14px}.info .who b{color:var(--ink)}.info .cap{color:var(--ok)}
+.irow.sm .btn{padding:7px 12px;min-height:42px;font-size:14px}
+.lockt{margin:2px 0 0;font-size:13px;color:var(--dim)}
+/* 名字、證書、排行榜、PK */
+.panel input{font:inherit;font-size:18px;padding:10px 12px;border-radius:3px;border:1px solid var(--gold2);background:#0009;color:var(--ink);min-height:48px;flex:1;min-width:0}
+.panel h2{margin:0;color:var(--gold);font-family:"Noto Serif TC",serif}
+#cv{width:100%;height:auto;border-radius:3px;box-shadow:0 6px 20px #000a}
+.tabs{display:flex;gap:8px}.tabs .btn{padding:7px 14px;min-height:42px;font-size:15px}.tabs .btn.on{box-shadow:0 0 0 2px var(--gold)}
+#blist table{width:100%;border-collapse:collapse;font-size:15px}
+#blist th,#blist td{padding:7px 8px;border-bottom:1px solid #5e472066;text-align:start}
+#blist th{color:var(--dim);font-weight:700}#blist b{color:#ffd86a}
+#blist .rank tr.me td{background:#d8ab4e22}
+.note{color:var(--dim)!important;font-size:14px}
+.skins{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sk{background:#0007;border:1px solid #5e4720;color:var(--ink);padding:10px;min-height:48px;border-radius:3px;font:700 15px "Noto Serif TC",serif}
+.sk.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 16px #d8ab4e55;color:#ffd86a}
+#pst{white-space:pre-line;color:var(--ink)!important;font-size:17px;min-height:1.4em}
+#pst:first-line{font-weight:900}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -146,7 +176,7 @@ form{display:flex;gap:8px}
 <div id="hurt"></div>
 <div id="ui">
   <section id="menu" class="hide">
-    <div class="logo"><h1>單字怪人闖關</h1><p>以字為咒，屠盡五魔</p></div>
+    <div class="logo"><h1>單字怪人闖關</h1><p>以字為咒，屠盡六魔</p></div>
     <div class="mbot">
       <div class="info fr" id="info"></div>
       <div class="rail" id="rail"></div>
@@ -191,6 +221,35 @@ form{display:flex;gap:8px}
     <h3 style="color:var(--gold);font-size:20px">錯題本</h3>
     <div class="miss" id="rm"></div>
     <div class="irow" id="rb"></div>
+  </div></section>
+
+
+  <section id="namebox" class="over hide"><div class="panel fr" style="width:min(440px,100%)">
+    <h2>冒險者，報上名來</h2><p>名字會寫在你的證書上，也會出現在排行榜。</p>
+    <div class="irow"><input id="nm" maxlength="12" placeholder="你的名字（最多 12 字）" autocomplete="nickname"><button class="btn" id="nmok">出發</button></div>
+  </div></section>
+
+  <section id="cert" class="over hide"><div class="panel fr">
+    <h2>漁光島大學 入學邀請書</h2>
+    <canvas id="cv" width="1200" height="850" aria-label="漁光島大學入學邀請書"></canvas>
+    <div class="irow"><button class="btn" id="cdl">下載證書</button><button class="btn dk" id="cpk">線上 PK</button><button class="btn dk" id="cbd">排行榜</button><button class="btn dk" id="cmenu">回到地圖</button></div>
+  </div></section>
+
+  <section id="board" class="over hide"><div class="panel fr">
+    <h2>排行榜</h2>
+    <div class="tabs" id="btabs"><button class="btn dk" data-t="on">線上排行</button><button class="btn dk" data-t="me">我的戰績</button></div>
+    <div id="blist"></div>
+    <div class="irow"><button class="btn dk" id="bback">回到地圖</button></div>
+  </div></section>
+
+  <section id="pvp" class="over hide"><div class="panel fr">
+    <h2>線上 PK 對戰</h2>
+    <p>選擇你的反派造型（對手會看到你變成這個怪人）。兩邊會拿到一模一樣的題目，答錯扣血、答對不扣血，先被扣光的人輸。每 3 局雙方各隨機拿到一個道具。</p>
+    <div class="skins" id="skins"></div>
+    <div class="irow"><button class="btn" id="pmake">建立房間</button></div>
+    <div class="irow"><input id="pcode" inputmode="numeric" maxlength="5" placeholder="輸入朋友的 5 位數房號" autocomplete="off"><button class="btn" id="pjoin">加入房間</button></div>
+    <p id="pst"></p>
+    <div class="irow"><button class="btn dk" id="pback">返回</button></div>
   </div></section>
 
   <section id="dlg" class="hide"><div class="dbox fr"><div class="dname" id="dn"></div><div class="dtext" id="dt"></div><div class="dbtns" id="db"></div></div></section>
