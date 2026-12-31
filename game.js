@@ -124,6 +124,8 @@ function clearScroll(){$('tag').textContent='';$('q').textContent='';$('hint').t
 function startBattle(i){
   const s=STAGES[i];
   B=newB(s,i);
+  // 統計用：記錄玩到第幾關、每關挑戰幾次
+  save.reached=Math.max(save.reached||0,i+1);save.tries=save.tries||[];save.tries[i]=(save.tries[i]||0)+1;persist();pushScore();
   S3.stage(s.id,'battle');show('hud');clearScroll();Music.tension(false);Music.play(TRACK[s.id]);
   drawItems();hud();
   if(s.id==='santa')S3.W.setGifts(12);
@@ -522,7 +524,7 @@ $('cpk').onclick=()=>{A();openPvp()};$('cbd').onclick=()=>openBoard();$('cmenu')
 
 /* ---------- 排行榜 ---------- */
 const BURL=(BOARD_URL||'').replace(/\/+$/,'');
-async function pushScore(){if(!BURL||!save.name)return;try{await fetch(`${BURL}/scores/${save.pid}.json`,{method:'PUT',body:JSON.stringify({name:save.name.slice(0,12),score:total(),cleared:save.cleared,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now()})})}catch(e){}}
+async function pushScore(){if(!BURL||!save.name)return;try{await fetch(`${BURL}/scores/${save.pid}.json`,{method:'PUT',body:JSON.stringify({name:save.name.slice(0,12),score:total(),cleared:save.cleared,reached:Math.max(save.reached||0,save.cleared),tries:STAGES.map((_,i)=>(save.tries||[])[i]||0),right:save.stats.right,wrong:save.stats.wrong,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now()})})}catch(e){}}
 function openBoard(){show('board');drawBoard(BURL?'on':'me')}
 async function drawBoard(t){
   $('btabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));

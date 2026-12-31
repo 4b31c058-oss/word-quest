@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>玩家進度統計</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;padding:16px;background:#140f0a;color:#f1e6cf;font:15px/1.5 system-ui,"Noto Sans TC",sans-serif}
+main{max-width:980px;margin:0 auto;display:grid;gap:18px}
+h1,h2{color:#d8ab4e;margin:0;font-size:22px}h2{font-size:18px}
+button{font:inherit;font-weight:700;padding:8px 16px;border-radius:4px;border:1px solid #8a6a2c;background:#2a2016;color:#f1e6cf;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid #5e472066;text-align:start}
+th{color:#a8977a}
+.bar{display:inline-block;height:10px;background:#d8ab4e;border-radius:2px;margin-inline-end:8px;vertical-align:middle}
+#msg{white-space:pre-line}
+</style>
+</head>
+<body>
+<main>
+  <h1>玩家進度統計</h1>
+  <div class="row"><button id="reload">重新整理</button><button id="csv" disabled>下載 CSV</button><span id="sum"></span></div>
+  <p id="msg"></p>
+  <section><h2>各關人數</h2><div class="wrap" id="funnel"></div></section>
+  <section><h2>每位玩家</h2><div class="wrap" id="list"></div></section>
+</main>
+<script type="module">
+import {BOARD_URL} from './config.js';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STAGES=['流星審判者','夜騎幽靈','3D 列印機怪人','生魚片怪人','垃圾桶聖誕老怪人','落魄乞丐'];
+const URL0=(BOARD_URL||'').replace(/\/+$/,'');
+const num=(v,max=1e9)=>Math.max(0,Math.min(max,Number(v)||0));
+let rows=[];
+const head=['名字','挑戰到第幾關','通過幾關','拿到證書','總分','答對','答錯','正確率%',...STAGES.map((_,i)=>`第${i+1}關挑戰次數`),'最後遊玩'];
+const cells=r=>[r.name,r.reached,r.cleared,r.cert?'是':'否',r.score,r.right,r.wrong,r.acc,...r.tries,r.t?new Date(r.t).toLocaleString('zh-TW'):''];
+const table=(h,body)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${body}</table>`;
+function draw(){
+  const n=rows.length;
+  $('sum').textContent=`共 ${n} 位玩家，${rows.filter(r=>r.cert).length} 位拿到證書`;
+  $('csv').disabled=!n;
+  $('funnel').innerHTML=table(['關卡','挑戰過','通過','通過率','卡在這關','平均挑戰次數'],STAGES.map((s,i)=>{
+    const tried=rows.filter(r=>r.reached>i),passed=rows.filter(r=>r.cleared>i),stuck=tried.length-tried.filter(r=>r.cleared>i).length;
+    const withTries=rows.filter(r=>r.tries[i]>0),avg=withTries.length?(withTries.reduce((a,r)=>a+r.tries[i],0)/withTries.length).toFixed(1):'—';
+    return `<tr><td>${i+1}. ${s}</td><td><span class="bar" style="width:${n?tried.length/n*90:0}px"></span>${tried.length}</td><td>${passed.length}</td><td>${tried.length?Math.round((tried.length-stuck)/tried.length*100)+'%':'—'}</td><td>${stuck}</td><td>${avg}</td></tr>`}).join(''));
+  $('list').innerHTML=n?table(head,rows.map(r=>`<tr>${cells(r).map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')):'';
+}
+async function load(){
+  if(!URL0){$('msg').textContent='還沒有接上資料庫，所以目前收不到任何玩家資料。\n請先把 Firebase Realtime Database 的網址填進 config.js 的 BOARD_URL（步驟見 README）。';return}
+  $('msg').textContent='讀取中……';
+  try{
+    const res=await fetch(`${URL0}/scores.json`,{cache:'no-store'});if(!res.ok)throw new Error(res.status);
+    const d=await res.json()||{};
+    rows=Object.values(d).filter(v=>v&&v.name).map(v=>{const cleared=num(v.cleared,6);return{name:String(v.name).slice(0,12),cleared,reached:Math.max(cleared,num(v.reached,6)),cert:!!v.cert,score:num(v.score),right:num(v.right),wrong:num(v.wrong),acc:num(v.acc,100),tries:STAGES.map((_,i)=>num(v.tries&&v.tries[i])),t:num(v.t,8e15)}}).sort((a,b)=>b.reached-a.reached||b.cleared-a.cleared||b.score-a.score);
+    $('msg').textContent=rows.length?'':'目前還沒有玩家資料。';draw();
+  }catch(e){$('msg').textContent=`讀取失敗（${e.message}）。請檢查網路、資料庫網址和讀取規則。`}
+}
+$('reload').onclick=load;
+$('csv').onclick=()=>{
+  // 以 = + - @ 開頭的文字加上單引號，避免 Excel 把名字當公式
+  const q=x=>{let s=String(x);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
+  const blob=new Blob(['\ufeff'+[head,...rows.map(cells)].map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='玩家進度.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+load();
+</script>
+</body>
+</html>
