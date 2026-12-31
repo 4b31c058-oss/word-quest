@@ -3,6 +3,7 @@ import {S3} from './scene.js';
 import {GRAMMAR,CLOZE,ORDER,BEGGAR_FUN} from './content.js';
 import {BOARD_URL} from './config.js';
 import {audio,Music,Sfx,setMusic,setSfx} from './audio.js';
+import {encode} from './report.js';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=(a,R=Math.random)=>a[Math.floor(R()*a.length)];
@@ -78,7 +79,7 @@ $('mBtn').onclick=()=>{save.music=!save.music;setMusic(save.music);persist();dra
 $('sBtn').onclick=()=>{save.sfx=!save.sfx;setSfx(save.sfx);persist();drawSnd();A();sfx.click()};
 
 /* ---------- 畫面 ---------- */
-const views=['menu','hud','shop','result','cert','board','pvp','namebox'];
+const views=['menu','hud','shop','result','cert','board','pvp','namebox','report'];
 const show=id=>{views.forEach(v=>$(v).classList.toggle('hide',v!==id));requestAnimationFrame(measure)};
 function measure(){const h=$('ui').clientHeight||innerHeight;let t=0,b=0;if(!$('hud').classList.contains('hide')){t=$('hud').querySelector('.top').getBoundingClientRect().bottom/h;b=1-$('hud').querySelector('.dock').getBoundingClientRect().top/h}else if(!$('menu').classList.contains('hide')){t=$('menu').querySelector('.logo').getBoundingClientRect().bottom/h;b=innerWidth>=900?0:1-$('menu').querySelector('.mbot').getBoundingClientRect().top/h}S3.inset(Math.max(0,t),Math.max(0,b))}
 addEventListener('resize',()=>requestAnimationFrame(measure));
@@ -87,7 +88,7 @@ function drawMenu(i=Math.min(save.cleared,STAGES.length-1)){
   sel=i;S3.stage(STAGES[i].id,'menu');show('menu');Music.tension(false);Music.play('lobby');
   $('rail').innerHTML=STAGES.map((s,k)=>{const lock=k>save.cleared;return `<button class="sc fr ${k===i?'sel':''} ${lock?'lock':''} ${k<save.cleared?'done':''}" data-k="${k}"><small>${k===5?'FINAL':'CHAPTER '+ROMAN[k]}</small><b>${lock?'？？？':s.name}</b></button>`}).join('');
   const s=STAGES[i],lock=i>save.cleared;
-  $('info').innerHTML=`<p class="who">冒險者 <b>${esc(save.name||'無名氏')}</b>　總分 <b>${total()}</b>${save.cert?'　<span class="cap">漁光島大學錄取</span>':''}</p><h2>${lock?'尚未解鎖':s.name}</h2>${lock?'<p style="margin:0;color:var(--parch)">先打倒前一關的怪人才能挑戰。</p>':`<details ${innerWidth>=900?'open':''}><summary>破關方法</summary><ul>${s.rules.map(r=>`<li>${r}</li>`).join('')}</ul></details>`}<div class="irow">${lock?'':'<button class="btn" id="start">進入戰鬥</button>'}<span class="coin">${save.coins}</span><button class="btn dk" id="toShop">商人</button></div><div class="irow sm"><button class="btn dk" id="toBoard">排行榜</button><button class="btn dk" id="toPk" ${save.cert?'':'disabled'}>線上 PK${save.cert?'':' 🔒'}</button>${save.cert?'<button class="btn dk" id="toCert">證書</button>':''}<button class="btn dk" id="rename">改名</button><button class="btn dk" id="reset">重置</button></div>${save.cert?'':'<p class="lockt">打完全部六關、拿到證書後，才會開啟線上 PK。</p>'}`;
+  $('info').innerHTML=`<p class="who">冒險者 <b>${esc(save.name||'無名氏')}</b>　總分 <b>${total()}</b>${save.cert?'　<span class="cap">漁光島大學錄取</span>':''}</p><h2>${lock?'尚未解鎖':s.name}</h2>${lock?'<p style="margin:0;color:var(--parch)">先打倒前一關的怪人才能挑戰。</p>':`<details ${innerWidth>=900?'open':''}><summary>破關方法</summary><ul>${s.rules.map(r=>`<li>${r}</li>`).join('')}</ul></details>`}<div class="irow">${lock?'':'<button class="btn" id="start">進入戰鬥</button>'}<span class="coin">${save.coins}</span><button class="btn dk" id="toShop">商人</button></div><div class="irow sm"><button class="btn dk" id="toBoard">排行榜</button><button class="btn dk" id="toReport">回報進度</button><button class="btn dk" id="toPk" ${save.cert?'':'disabled'}>線上 PK${save.cert?'':' 🔒'}</button>${save.cert?'<button class="btn dk" id="toCert">證書</button>':''}<button class="btn dk" id="rename">改名</button><button class="btn dk" id="reset">重置</button></div>${save.cert?'':'<p class="lockt">打完全部六關、拿到證書後，才會開啟線上 PK。</p>'}`;
 }
 $('rail').onclick=e=>{const b=e.target.closest('.sc');if(b){A();drawMenu(+b.dataset.k)}};
 $('info').addEventListener('toggle',()=>requestAnimationFrame(measure),true);
@@ -96,6 +97,7 @@ $('info').onclick=async e=>{
   if(id==='start'){A();startBattle(sel)}
   if(id==='toShop'){openShop(sel,true)}
   if(id==='toBoard'){openBoard()}
+  if(id==='toReport'){openReport()}
   if(id==='toPk'){A();openPvp()}
   if(id==='toCert'){openCert()}
   if(id==='rename'){await askName();drawMenu(sel)}
@@ -524,7 +526,22 @@ $('cpk').onclick=()=>{A();openPvp()};$('cbd').onclick=()=>openBoard();$('cmenu')
 
 /* ---------- 排行榜 ---------- */
 const BURL=(BOARD_URL||'').replace(/\/+$/,'');
-async function pushScore(){if(!BURL||!save.name)return;try{await fetch(`${BURL}/scores/${save.pid}.json`,{method:'PUT',body:JSON.stringify({name:save.name.slice(0,12),score:total(),cleared:save.cleared,reached:Math.max(save.reached||0,save.cleared),tries:STAGES.map((_,i)=>(save.tries||[])[i]||0),right:save.stats.right,wrong:save.stats.wrong,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now()})})}catch(e){}}
+const myData=()=>({name:save.name.slice(0,12),score:total(),cleared:save.cleared,reached:Math.max(save.reached||0,save.cleared),tries:STAGES.map((_,i)=>(save.tries||[])[i]||0),right:save.stats.right,wrong:save.stats.wrong,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now()});
+async function pushScore(){if(!BURL||!save.name)return;try{await fetch(`${BURL}/scores/${save.pid}.json`,{method:'PUT',body:JSON.stringify(myData())})}catch(e){}}
+
+/* ---------- 回報進度（不經過任何伺服器：給老師掃 QR Code 或傳回報碼） ---------- */
+let repCode='',repUrl='';
+const loadQR=()=>window.qrcode?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/qrcode.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+async function openReport(){
+  show('report');repCode=encode({id:save.pid,...myData()});repUrl=new URL('stats.html',location.href).href+'#'+repCode;
+  $('repcode').value=repCode;$('repmsg').textContent='';$('repqr').innerHTML='';
+  try{await loadQR();const q=window.qrcode(0,'M');q.addData(repUrl);q.make();$('repqr').innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true})}catch(e){$('repmsg').textContent='QR Code 產生失敗，請改用下面的回報碼。'}
+}
+$('repcopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(repCode)}catch(e){$('repcode').select();if(!document.execCommand('copy')){$('repmsg').textContent='請長按上面的文字，手動複製。';return}}
+  $('repmsg').textContent='已複製，貼給老師就可以了。';
+};
+$('repback').onclick=()=>drawMenu(sel);
 function openBoard(){show('board');drawBoard(BURL?'on':'me')}
 async function drawBoard(t){
   $('btabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -657,5 +674,6 @@ async function boot(d){
   drawMenu();$('load').remove();
   if(!save.name){await askName();drawMenu()}else pushScore();
 }
-window.__S3=S3;window.__wq={get B(){return B},Music};
+if(location.hostname==='localhost'){window.__S3=S3;window.__wq={get B(){return B},Music}}// 只在本機測試時開放
+if(BURL)$('nmnote').textContent='名字會寫在你的證書上。名字和闖關進度會傳給主辦人做統計，也會出現在排行榜，建議用暱稱。';
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});

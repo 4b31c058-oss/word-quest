@@ -162,6 +162,8 @@ form{display:flex;gap:8px}
 #blist th{color:var(--dim);font-weight:700}#blist b{color:#ffd86a}
 #blist .rank tr.me td{background:#d8ab4e22}
 .note{color:var(--dim)!important;font-size:14px}
+#repqr{justify-self:center;width:min(280px,100%);background:#fff;border-radius:3px;line-height:0}#repqr svg{width:100%;height:auto}
+#repcode{width:100%;box-sizing:border-box;background:#0009;color:var(--dim);border:1px solid var(--gold2);border-radius:3px;font:12px/1.4 monospace;padding:8px;word-break:break-all}
 .skins{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .sk{background:#0007;border:1px solid #5e4720;color:var(--ink);padding:10px;min-height:48px;border-radius:3px;font:700 15px "Noto Serif TC",serif}
 .sk.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 16px #d8ab4e55;color:#ffd86a}
@@ -233,7 +235,7 @@ form{display:flex;gap:8px}
 
 
   <section id="namebox" class="over hide"><div class="panel fr" style="width:min(440px,100%)">
-    <h2>冒險者，報上名來</h2><p>名字會寫在你的證書上。名字和闖關進度會上傳給遊戲製作者做統計，也會出現在排行榜，建議用暱稱。</p>
+    <h2>冒險者，報上名來</h2><p id="nmnote">名字會寫在你的證書上，按「回報進度」交給老師時也會帶著，建議用暱稱。</p>
     <div class="irow"><input id="nm" maxlength="12" placeholder="你的名字（最多 12 字）" autocomplete="nickname"><button class="btn" id="nmok">出發</button></div>
   </div></section>
 
@@ -248,6 +250,14 @@ form{display:flex;gap:8px}
     <div class="tabs" id="btabs"><button class="btn dk" data-t="on">線上排行</button><button class="btn dk" data-t="me">我的戰績</button></div>
     <div id="blist"></div>
     <div class="irow"><button class="btn dk" id="bback">回到地圖</button></div>
+  </div></section>
+
+  <section id="report" class="over hide"><div class="panel fr" style="width:min(440px,100%)">
+    <h2>回報進度</h2><p>讓老師用手機掃這個 QR Code，或按「複製回報碼」傳給老師。裡面是你的名字和闖關紀錄。</p>
+    <div id="repqr"></div>
+    <textarea id="repcode" readonly rows="3" aria-label="回報碼"></textarea>
+    <p id="repmsg"></p>
+    <div class="irow"><button class="btn" id="repcopy">複製回報碼</button><button class="btn dk" id="repback">回到地圖</button></div>
   </div></section>
 
   <section id="pvp" class="over hide"><div class="panel fr">
