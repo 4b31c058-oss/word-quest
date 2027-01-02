@@ -30,3 +30,10 @@ export function rank(...lists){
   const m=new Map();for(const r of lists.flat()){const o=m.get(r.id);if(!o||r.t>=o.t)m.set(r.id,r)}
   return[...m.values()].sort((a,b)=>b.score-a.score||b.cleared-a.cleared||b.acc-a.acc);
 }
+// 成績收在哪：Google 指令碼（script.google.com）用 POST，其他（自架伺服器、Firebase）用 PUT
+const isSheet=u=>/^https:\/\/script\.google\.com\//.test(u);
+export const sendScore=(base,id,data)=>isSheet(base)?fetch(base,{method:'POST',body:JSON.stringify({id,...data})}):fetch(`${base}/scores/${id}.json`,{method:'PUT',body:JSON.stringify(data)});
+export async function readScores(base){
+  const r=await fetch(isSheet(base)?base:`${base}/scores.json`,{cache:'no-store'});if(!r.ok)throw new Error(r.status);
+  return Object.entries(await r.json()||{}).map(([id,v])=>clean({...v,id})).filter(Boolean);
+}

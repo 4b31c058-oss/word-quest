@@ -38,7 +38,7 @@ a{color:#d8ab4e}td.miss{white-space:normal;min-width:180px}
 </main>
 <script type="module">
 import {BOARD_URL} from './config.js';
-import {clean,decodeAll,published,rank} from './report.js';
+import {clean,decodeAll,published,rank,readScores} from './report.js';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STAGES=['流星審判者','夜騎幽靈','3D 列印機怪人','生魚片怪人','垃圾桶聖誕老怪人','落魄乞丐'];
@@ -67,7 +67,7 @@ function merge(add){const m=new Map(local().map(r=>[r.id,r]));for(const r of add
 async function load(){
   $('msg').textContent='讀取中……';
   try{
-    if(URL0){const res=await fetch(`${URL0}/scores.json`,{cache:'no-store'});if(!res.ok)throw new Error(res.status);rows=rank(Object.entries(await res.json()||{}).map(([id,v])=>clean({...v,id})).filter(Boolean));$('msg').textContent=rows.length?'':'目前還沒有玩家資料。'}
+    if(URL0){rows=rank(await readScores(URL0));$('msg').textContent=rows.length?'':'目前還沒有玩家資料。'}
     else{$('import').hidden=false;$('pub').hidden=false;const p=await published();rows=rank(p.players,local());
       $('msg').textContent=rows.length?(p.updated?`包含 ${new Date(p.updated).toLocaleString('zh-TW')} 發布的排行榜。`:''):'目前還沒有玩家資料。'}
     draw();

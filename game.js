@@ -3,7 +3,7 @@ import {S3} from './scene.js';
 import {GRAMMAR,CLOZE,ORDER,BEGGAR_FUN} from './content.js';
 import {BOARD_URL} from './config.js';
 import {audio,Music,Sfx,setMusic,setSfx} from './audio.js';
-import {encode,clean,published,rank} from './report.js';
+import {encode,clean,published,rank,sendScore,readScores} from './report.js';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=(a,R=Math.random)=>a[Math.floor(R()*a.length)];
@@ -529,7 +529,7 @@ $('cpk').onclick=()=>{A();openPvp()};$('cbd').onclick=()=>openBoard();$('cmenu')
 /* ---------- 排行榜 ---------- */
 const BURL=(BOARD_URL||'').replace(/\/+$/,'');
 const myData=()=>({name:save.name.slice(0,12),score:total(),cleared:save.cleared,reached:Math.max(save.reached||0,save.cleared),tries:STAGES.map((_,i)=>(save.tries||[])[i]||0),right:save.stats.right,wrong:save.stats.wrong,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now(),best:STAGES.map((_,i)=>save.best[i]||0),miss:Object.entries(save.miss||{}).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])});
-async function pushScore(){if(!BURL||!save.name)return;try{await fetch(`${BURL}/scores/${save.pid}.json`,{method:'PUT',body:JSON.stringify(myData())})}catch(e){}}
+async function pushScore(){if(!BURL||!save.name)return;try{await sendScore(BURL,save.pid,myData())}catch(e){}}
 
 /* ---------- 回報進度（不經過任何伺服器：給老師掃 QR Code 或傳回報碼） ---------- */
 let repCode='',repUrl='';
@@ -553,7 +553,7 @@ async function drawBoard(t){
   L.innerHTML='<p class="note">讀取中……</p>';
   try{
     let list=[],note='';
-    if(BURL){await pushScore();const r=await fetch(`${BURL}/scores.json`);if(!r.ok)throw new Error(r.status);list=Object.entries(await r.json()||{}).map(([id,v])=>clean({...v,id})).filter(Boolean)}
+    if(BURL){await pushScore();list=await readScores(BURL)}
     else{const pub=await published();list=pub.players;note=pub.updated?`排行榜發布於 ${new Date(pub.updated).toLocaleString('zh-TW',{hour12:false})}。你自己的成績是即時的。`:'主辦人還沒發布排行榜，目前只有你自己。按「回報進度」把成績交出去就能上榜。'}
     const me=save.name&&clean({id:save.pid,...myData()});
     const rows=rank(list.filter(v=>v.id!==save.pid),me?[me]:[]);
