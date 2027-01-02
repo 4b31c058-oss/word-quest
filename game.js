@@ -3,7 +3,7 @@ import {S3} from './scene.js';
 import {GRAMMAR,CLOZE,ORDER,BEGGAR_FUN} from './content.js';
 import {BOARD_URL} from './config.js';
 import {audio,Music,Sfx,setMusic,setSfx} from './audio.js';
-import {encode} from './report.js';
+import {encode,clean,published,rank} from './report.js';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=(a,R=Math.random)=>a[Math.floor(R()*a.length)];
@@ -443,7 +443,9 @@ async function tutorial(){
 function record(won){
   const st=save.stats;st.right+=B.right;st.wrong+=B.wrong;st.maxCombo=Math.max(st.maxCombo,B.maxCombo);if(won)st.wins++;
   B.score=B.right*10+B.maxCombo*5+(won?100+B.i*30+Math.max(0,B.hp)+(B.mode==='hard'?150:0):0);
-  if(B.score>(save.best[B.i]||0))save.best[B.i]=B.score;persist();pushScore();
+  if(B.score>(save.best[B.i]||0))save.best[B.i]=B.score;
+  save.miss=save.miss||{};for(const w of B.miss){const k=w.en.slice(0,24);save.miss[k]=(save.miss[k]||0)+1}
+  persist();pushScore();
 }
 async function win(){
   clearInterval(timer);sfx.boom();Music.tension(false);Music.jingle(B.s.id==='beggar'?'big':'win',B.s.id==='beggar'?'cert':null);
@@ -526,7 +528,7 @@ $('cpk').onclick=()=>{A();openPvp()};$('cbd').onclick=()=>openBoard();$('cmenu')
 
 /* ---------- 排行榜 ---------- */
 const BURL=(BOARD_URL||'').replace(/\/+$/,'');
-const myData=()=>({name:save.name.slice(0,12),score:total(),cleared:save.cleared,reached:Math.max(save.reached||0,save.cleared),tries:STAGES.map((_,i)=>(save.tries||[])[i]||0),right:save.stats.right,wrong:save.stats.wrong,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now()});
+const myData=()=>({name:save.name.slice(0,12),score:total(),cleared:save.cleared,reached:Math.max(save.reached||0,save.cleared),tries:STAGES.map((_,i)=>(save.tries||[])[i]||0),right:save.stats.right,wrong:save.stats.wrong,acc:accu(),combo:save.stats.maxCombo,cert:!!save.cert,pvp:save.stats.pvpW,t:Date.now(),best:STAGES.map((_,i)=>save.best[i]||0),miss:Object.entries(save.miss||{}).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])});
 async function pushScore(){if(!BURL||!save.name)return;try{await fetch(`${BURL}/scores/${save.pid}.json`,{method:'PUT',body:JSON.stringify(myData())})}catch(e){}}
 
 /* ---------- 回報進度（不經過任何伺服器：給老師掃 QR Code 或傳回報碼） ---------- */
@@ -535,26 +537,32 @@ const loadQR=()=>window.qrcode?Promise.resolve():new Promise((res,rej)=>{const s
 async function openReport(){
   show('report');repCode=encode({id:save.pid,...myData()});repUrl=new URL('stats.html',location.href).href+'#'+repCode;
   $('repcode').value=repCode;$('repmsg').textContent='';$('repqr').innerHTML='';
-  try{await loadQR();const q=window.qrcode(0,'M');q.addData(repUrl);q.make();$('repqr').innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true})}catch(e){$('repmsg').textContent='QR Code 產生失敗，請改用下面的回報碼。'}
+  try{await loadQR();const q=window.qrcode(0,'L');q.addData(repUrl);q.make();$('repqr').innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true})}catch(e){$('repmsg').textContent='QR Code 產生失敗，請改用下面的回報碼。'}
 }
 $('repcopy').onclick=async()=>{
   try{await navigator.clipboard.writeText(repCode)}catch(e){$('repcode').select();if(!document.execCommand('copy')){$('repmsg').textContent='請長按上面的文字，手動複製。';return}}
   $('repmsg').textContent='已複製，貼給老師就可以了。';
 };
 $('repback').onclick=()=>drawMenu(sel);
-function openBoard(){show('board');drawBoard(BURL?'on':'me')}
+function openBoard(){show('board');drawBoard('on')}
 async function drawBoard(t){
   $('btabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const L=$('blist');
   if(t==='me'){const st=save.stats;
     L.innerHTML=`<table><tr><th>冒險者</th><td>${esc(save.name||'無名氏')}</td></tr><tr><th>總分</th><td><b>${total()}</b></td></tr><tr><th>通關進度</th><td>${Math.min(save.cleared,6)} / 6${save.cert?'（已取得證書）':''}</td></tr><tr><th>累積答對 / 答錯</th><td>${st.right} / ${st.wrong}</td></tr><tr><th>正確率</th><td>${accu()}%</td></tr><tr><th>最高連擊</th><td>${st.maxCombo}</td></tr><tr><th>線上 PK</th><td>${st.pvpW} 勝 ${st.pvpL} 敗</td></tr>${STAGES.map((s,i)=>`<tr><th>${s.name} 最佳</th><td>${save.best[i]||'—'}</td></tr>`).join('')}</table><p class="note">總分 = 每一關的最佳成績加總 + 證書 500 分 + 每場 PK 勝利 80 分。</p>`;return}
-  if(!BURL){L.innerHTML='<p class="note">線上排行榜還沒接上資料庫，目前只能看「我的戰績」。</p>';return}
   L.innerHTML='<p class="note">讀取中……</p>';
-  try{await pushScore();const r=await fetch(`${BURL}/scores.json`);if(!r.ok)throw new Error(r.status);const d=await r.json()||{};
-    const rows=Object.entries(d).map(([id,v])=>({id,...v})).filter(v=>v&&typeof v.score==='number'&&v.name).sort((a,b)=>b.score-a.score).slice(0,50);
-    L.innerHTML=rows.length?`<table class="rank"><tr><th>#</th><th>名字</th><th>總分</th><th>進度</th><th>正確率</th><th>PK 勝</th></tr>${rows.map((v,i)=>`<tr class="${v.id===save.pid?'me':''}"><td>${i+1}</td><td>${esc(String(v.name).slice(0,12))}${v.cert?' 🎓':''}</td><td><b>${v.score|0}</b></td><td>${Math.min(6,v.cleared|0)}/6</td><td>${v.acc|0}%</td><td>${v.pvp|0}</td></tr>`).join('')}</table>`:'<p class="note">還沒有人上榜，你就是第一個！</p>';
-  }catch(e){L.innerHTML='<p class="note">連不上線上排行榜，請檢查網路後再試一次。</p>'}
+  try{
+    let list=[],note='';
+    if(BURL){await pushScore();const r=await fetch(`${BURL}/scores.json`);if(!r.ok)throw new Error(r.status);list=Object.entries(await r.json()||{}).map(([id,v])=>clean({...v,id})).filter(Boolean)}
+    else{const pub=await published();list=pub.players;note=pub.updated?`排行榜發布於 ${new Date(pub.updated).toLocaleString('zh-TW',{hour12:false})}。你自己的成績是即時的。`:'主辦人還沒發布排行榜，目前只有你自己。按「回報進度」把成績交出去就能上榜。'}
+    const me=save.name&&clean({id:save.pid,...myData()});
+    const rows=rank(list.filter(v=>v.id!==save.pid),me?[me]:[]);
+    const top=rows.slice(0,50),mine=rows.findIndex(v=>v.id===save.pid);
+    const row=(v,i)=>`<tr class="${v.id===save.pid?'me':''}" data-i="${i}"><td>${i+1}</td><td>${esc(v.name)}${v.cert?' 🎓':''}</td><td><b>${v.score}</b></td><td>${v.cleared}/6</td><td>${v.right}/${v.wrong}</td></tr><tr class="more hide"><td colspan="5">正確率 ${v.acc}%　最高連擊 ${v.combo}　PK 勝 ${v.pvp}<br>各關最佳：${STAGES.map((s,k)=>`${s.name} ${v.best[k]||'—'}`).join('、')}<br>常錯：${esc(v.miss.join('、'))||'沒有紀錄'}</td></tr>`;
+    L.innerHTML=(note?`<p class="note">${note}</p>`:'')+(mine>=0?`<p class="note">你目前第 <b>${mine+1}</b> 名（共 ${rows.length} 人）</p>`:'')+`<table class="rank"><tr><th>名次</th><th>名字</th><th>總分</th><th>進度</th><th>對/錯</th></tr>${top.map(row).join('')}</table><p class="note">點一下名字看他的答題結果。<a href="stats.html" target="_blank" rel="noopener">開啟完整統計表</a></p>`;
+  }catch(e){L.innerHTML='<p class="note">連不上排行榜，請檢查網路後再試一次。</p>'}
 }
+$('blist').onclick=e=>{const r=e.target.closest('tr[data-i]');if(r)r.nextElementSibling.classList.toggle('hide')};
 $('btabs').onclick=e=>{const b=e.target.closest('button');if(b)drawBoard(b.dataset.t)};
 $('bback').onclick=()=>drawMenu(sel);
 

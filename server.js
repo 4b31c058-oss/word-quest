@@ -11,7 +11,7 @@ const DIR=path.dirname(fileURLToPath(import.meta.url));
 const DATA=path.join(DIR,'progress.json');
 const PORT=Number(process.env.PORT)||8000;
 // 只開放遊戲需要的檔案
-const FILES=['index.html','stats.html','game.js','scene.js','content.js','audio.js','report.js','vendor/peerjs.min.js','vendor/qrcode.js'];
+const FILES=['index.html','stats.html','game.js','scene.js','content.js','audio.js','report.js','vendor/peerjs.min.js','ranking.json','vendor/qrcode.js'];
 
 const db=new Map();
 if(fs.existsSync(DATA)){

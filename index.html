@@ -162,8 +162,9 @@ form{display:flex;gap:8px}
 #blist th{color:var(--dim);font-weight:700}#blist b{color:#ffd86a}
 #blist .rank tr.me td{background:#d8ab4e22}
 .note{color:var(--dim)!important;font-size:14px}
-#repqr{justify-self:center;width:min(280px,100%);background:#fff;border-radius:3px;line-height:0}#repqr svg{width:100%;height:auto}
+#repqr{justify-self:center;width:min(320px,100%);background:#fff;border-radius:3px;line-height:0}#repqr svg{width:100%;height:auto}
 #repcode{width:100%;box-sizing:border-box;background:#0009;color:var(--dim);border:1px solid var(--gold2);border-radius:3px;font:12px/1.4 monospace;padding:8px;word-break:break-all}
+#blist a{color:var(--gold)}#blist tr[data-i]{cursor:pointer}#blist .more td{white-space:normal;font-size:13px;color:var(--dim);background:#0006}
 .skins{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .sk{background:#0007;border:1px solid #5e4720;color:var(--ink);padding:10px;min-height:48px;border-radius:3px;font:700 15px "Noto Serif TC",serif}
 .sk.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 16px #d8ab4e55;color:#ffd86a}
@@ -247,7 +248,7 @@ form{display:flex;gap:8px}
 
   <section id="board" class="over hide"><div class="panel fr">
     <h2>排行榜</h2>
-    <div class="tabs" id="btabs"><button class="btn dk" data-t="on">線上排行</button><button class="btn dk" data-t="me">我的戰績</button></div>
+    <div class="tabs" id="btabs"><button class="btn dk" data-t="on">排行榜</button><button class="btn dk" data-t="me">我的戰績</button></div>
     <div id="blist"></div>
     <div class="irow"><button class="btn dk" id="bback">回到地圖</button></div>
   </div></section>

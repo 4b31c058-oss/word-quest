@@ -16,6 +16,7 @@ button{font:inherit;font-weight:700;padding:8px 16px;border-radius:4px;border:1p
 table{width:100%;border-collapse:collapse;white-space:nowrap}
 th,td{padding:7px 10px;border-bottom:1px solid #5e472066;text-align:start}
 th{color:#a8977a}
+a{color:#d8ab4e}td.miss{white-space:normal;min-width:180px}
 .bar{display:inline-block;height:10px;background:#d8ab4e;border-radius:2px;margin-inline-end:8px;vertical-align:middle}
 #msg{white-space:pre-line}
 </style>
@@ -28,20 +29,26 @@ th{color:#a8977a}
     <textarea id="codes" rows="3" style="width:100%;box-sizing:border-box" aria-label="回報碼"></textarea>
     <div class="row"><button id="add">加入統計</button><button id="wipe">清除全部資料</button><span id="added"></span></div></section>
   <p id="msg"></p>
+  <section><h2>排名與答題結果</h2><div class="wrap" id="list"></div></section>
   <section><h2>各關人數</h2><div class="wrap" id="funnel"></div></section>
-  <section><h2>每位玩家</h2><div class="wrap" id="list"></div></section>
+  <section id="pub" hidden><h2>發布排行榜給所有玩家</h2>
+    <p>1. 按「下載排行榜檔案」，會得到 ranking.json。<br>2. 打開<a href="https://github.com/4b31c058-oss/word-quest/upload/gh-pages" target="_blank" rel="noopener">上傳頁面</a>，把檔案拖進去（檔名一定要是 ranking.json），按「Commit changes」。只有儲存庫的主人能上傳。<br>3. 大約一兩分鐘後，所有人在遊戲的「排行榜」和這一頁都看得到。</p>
+    <p>發布後任何人都看得到上面的暱稱和成績。</p>
+    <div class="row"><button id="pubdl">下載排行榜檔案</button></div></section>
 </main>
 <script type="module">
 import {BOARD_URL} from './config.js';
-import {clean,decodeAll} from './report.js';
+import {clean,decodeAll,published,rank} from './report.js';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STAGES=['流星審判者','夜騎幽靈','3D 列印機怪人','生魚片怪人','垃圾桶聖誕老怪人','落魄乞丐'];
 const URL0=(BOARD_URL||'').replace(/\/+$/,'');
 const num=(v,max=1e9)=>Math.max(0,Math.min(max,Number(v)||0));
 let rows=[];
-const head=['名字','挑戰到第幾關','通過幾關','拿到證書','總分','答對','答錯','正確率%',...STAGES.map((_,i)=>`第${i+1}關挑戰次數`),'最後遊玩'];
-const cells=r=>[r.name,r.reached,r.cleared,r.cert?'是':'否',r.score,r.right,r.wrong,r.acc,...r.tries,r.t?new Date(r.t).toLocaleString('zh-TW'):''];
+const head=['名次','名字','挑戰到第幾關','通過幾關','拿到證書','總分','答對','答錯','正確率%',...STAGES.map((_,i)=>`第${i+1}關挑戰次數`),...STAGES.map((_,i)=>`第${i+1}關最佳分`),'常錯的字','最後遊玩'];
+const cells=(r,i)=>[i+1,r.name,r.reached,r.cleared,r.cert?'是':'否',r.score,r.right,r.wrong,r.acc,...r.tries,...r.best.map(v=>v||'—'),r.miss.join('、'),r.t?new Date(r.t).toLocaleString('zh-TW'):''];
+const ORDER=[0,1,5,2,3,6,7,8,4,...head.map((_,i)=>i).slice(9)];
+const pick=a=>ORDER.map(i=>a[i]);
 const table=(h,body)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${body}</table>`;
 function draw(){
   const n=rows.length;
@@ -51,23 +58,25 @@ function draw(){
     const tried=rows.filter(r=>r.reached>i),passed=rows.filter(r=>r.cleared>i),stuck=tried.length-tried.filter(r=>r.cleared>i).length;
     const withTries=rows.filter(r=>r.tries[i]>0),avg=withTries.length?(withTries.reduce((a,r)=>a+r.tries[i],0)/withTries.length).toFixed(1):'—';
     return `<tr><td>${i+1}. ${s}</td><td><span class="bar" style="width:${n?tried.length/n*90:0}px"></span>${tried.length}</td><td>${passed.length}</td><td>${tried.length?Math.round((tried.length-stuck)/tried.length*100)+'%':'—'}</td><td>${stuck}</td><td>${avg}</td></tr>`}).join(''));
-  $('list').innerHTML=n?table(head,rows.map(r=>`<tr>${cells(r).map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')):'';
+  $('list').innerHTML=n?table(pick(head),rows.map((r,k)=>`<tr>${pick(cells(r,k)).map((x,j)=>`<td${pick(head)[j]==='常錯的字'?' class="miss"':''}>${esc(x)}</td>`).join('')}</tr>`).join('')):'';
 }
 // 沒有伺服器時，用回報碼收集，存在這台裝置
 const KEY='wordquest-stats-v1';
 const local=()=>{try{return(JSON.parse(localStorage.getItem(KEY))||[]).map(clean).filter(Boolean)}catch(e){return[]}};
 function merge(add){const m=new Map(local().map(r=>[r.id,r]));for(const r of add){const o=m.get(r.id);if(!o||r.t>=o.t)m.set(r.id,r)}localStorage.setItem(KEY,JSON.stringify([...m.values()]))}
-const toRows=list=>list.filter(v=>v&&v.name).map(v=>{const cleared=num(v.cleared,6);return{name:String(v.name).slice(0,12),cleared,reached:Math.max(cleared,num(v.reached,6)),cert:!!v.cert,score:num(v.score),right:num(v.right),wrong:num(v.wrong),acc:num(v.acc,100),tries:STAGES.map((_,i)=>num(v.tries&&v.tries[i])),t:num(v.t,8e15)}}).sort((a,b)=>b.reached-a.reached||b.cleared-a.cleared||b.score-a.score);
 async function load(){
   $('msg').textContent='讀取中……';
   try{
-    let data;
-    if(URL0){const res=await fetch(`${URL0}/scores.json`,{cache:'no-store'});if(!res.ok)throw new Error(res.status);data=Object.values(await res.json()||{})}
-    else{$('import').hidden=false;data=local()}
-    rows=toRows(data);
-    $('msg').textContent=rows.length?'':'目前還沒有玩家資料。';draw();
+    if(URL0){const res=await fetch(`${URL0}/scores.json`,{cache:'no-store'});if(!res.ok)throw new Error(res.status);rows=rank(Object.entries(await res.json()||{}).map(([id,v])=>clean({...v,id})).filter(Boolean));$('msg').textContent=rows.length?'':'目前還沒有玩家資料。'}
+    else{$('import').hidden=false;$('pub').hidden=false;const p=await published();rows=rank(p.players,local());
+      $('msg').textContent=rows.length?(p.updated?`包含 ${new Date(p.updated).toLocaleString('zh-TW')} 發布的排行榜。`:''):'目前還沒有玩家資料。'}
+    draw();
   }catch(e){$('msg').textContent=`讀取失敗（${e.message}）。請確認伺服器還開著。`}
 }
+$('pubdl').onclick=()=>{
+  if(!rows.length){$('msg').textContent='還沒有資料可以發布。';return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({updated:Date.now(),players:rows})],{type:'application/json'}));a.download='ranking.json';document.body.appendChild(a);a.click();a.remove();
+};
 function addCodes(text){const got=decodeAll(text);if(!got.length){$('added').textContent='找不到有效的回報碼';return false}merge(got);$('added').textContent=`已加入 ${got.map(r=>r.name).join('、')}`;load();return true}
 $('add').onclick=()=>{if(addCodes($('codes').value))$('codes').value=''};
 $('wipe').onclick=()=>{if(confirm('確定要清除這台裝置上收集到的全部資料嗎？')){localStorage.removeItem(KEY);$('added').textContent='';load()}};
